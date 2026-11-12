@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createTrial } from "./trial.ts";
+import { createSave } from "./save.ts";
 
 const GATES = [
   { x: 0, z: 0, r: 2 },
@@ -27,7 +28,7 @@ function run(trial, start, step = 0.1, path = [[0, 0], [5, 0], [10, 0], [15, 0],
 }
 
 test("passing every gate in order finishes, and time() is the time it took", () => {
-  const t = createTrial(memory(), GATES);
+  const t = createTrial(createSave(memory()), GATES);
   const { state } = run(t, 100);
   assert.equal(state, "done");
   assert.ok(Math.abs(t.time() - 0.5) < 1e-9, `time ${t.time()}`);
@@ -35,7 +36,7 @@ test("passing every gate in order finishes, and time() is the time it took", () 
 
 test("a faster run becomes the best; a slower one doesn't", () => {
   const store = memory();
-  const t = createTrial(store, GATES);
+  const t = createTrial(createSave(store), GATES);
   run(t, 0, 0.2);
   assert.ok(Math.abs(t.best() - 1.0) < 1e-9);
   run(t, 10, 0.1);
@@ -43,11 +44,11 @@ test("a faster run becomes the best; a slower one doesn't", () => {
   run(t, 20, 0.3);
   assert.ok(Math.abs(t.best() - 0.5) < 1e-9);
   // and it's remembered for the next visit
-  assert.ok(Math.abs(createTrial(store, GATES).best() - 0.5) < 1e-9);
+  assert.ok(Math.abs(createTrial(createSave(store), GATES).best() - 0.5) < 1e-9);
 });
 
 test("a hidden tab doesn't run the clock, and coming back doesn't add the gap", () => {
-  const t = createTrial(memory(), GATES);
+  const t = createTrial(createSave(memory()), GATES);
   t.start(0);
   t.tick(0.1, 0, 0, false);
   t.tick(30, 1, 0, true);
@@ -60,7 +61,7 @@ test("a hidden tab doesn't run the clock, and coming back doesn't add the gap", 
 test("blocked storage still finishes and keeps the best for the session", () => {
   const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
   for (const store of [broken, null]) {
-    const t = createTrial(store, GATES);
+    const t = createTrial(createSave(store), GATES);
     assert.equal(t.best(), null);
     const { state } = run(t, 0);
     assert.equal(state, "done");
@@ -69,7 +70,7 @@ test("blocked storage still finishes and keeps the best for the session", () => 
 });
 
 test("skipping a gate doesn't finish", () => {
-  const t = createTrial(memory(), GATES);
+  const t = createTrial(createSave(memory()), GATES);
   const { state } = run(t, 0, 0.1, [[0, 0], [20, 0], [20, 0]]);
   assert.equal(state, "running");
   assert.equal(t.next(), 1);

@@ -14,6 +14,7 @@ import { createTone } from "@/life/tone";
 import type { World } from "@/life/world";
 import { TRIAL_GATES, TRIAL_START, clockText, createTrial, type Trial } from "@/life/trial";
 import { MEDALS, createMedals, type Medals } from "@/life/medals";
+import { createSave, type Save } from "@/life/save";
 import { SITE, bookWith, spawnFrom, xPost, type Spawn } from "@/life/links";
 import { WEATHER_ICON, baliHour, fetchBali, skyHour, type Weather } from "@/life/bali";
 import { HYROX, ZONE, createRace, needleAt, type Race } from "@/life/hyrox";
@@ -178,6 +179,8 @@ export default function Life() {
     racing: false,
     raceEndedAt: -1e9,
     tour: null as Tour | null,
+    /** Everything remembered between visits. */
+    save: null as Save | null,
     /** The AR viewer is open: the page's own keys, wheel and swipes stand down. */
     ar: false,
   });
@@ -349,7 +352,7 @@ export default function Life() {
       const world = await createWorld(canvasRef.current, (k) => setLoaded(Math.round(k * 100)));
       if (disposed) return world.dispose();
       worldRef.current = world;
-      c.medals ??= createMedals(storage());
+      c.medals ??= createMedals((c.save ??= createSave(storage())));
       world.setMedals(c.medals.found());
       setMedalCount(c.medals.count());
       if (BENCH) (window as unknown as { __world: typeof world }).__world = world;
@@ -407,7 +410,7 @@ export default function Life() {
           }
           world.setPlayer(r);
           // the beach run: ride east through the start arch and the clock starts
-          const tr = (c.trial ??= createTrial(storage(), TRIAL_GATES));
+          const tr = (c.trial ??= createTrial((c.save ??= createSave(storage())), TRIAL_GATES));
           if (r.mode === "scooter") {
             const fromStart = Math.hypot(r.x - TRIAL_START.x, r.z - TRIAL_START.z);
             if (fromStart < TRIAL_START.r && c.armed && r.speed > 1 && Math.sin(r.yaw) > 0.5) {
@@ -454,7 +457,7 @@ export default function Life() {
             r.actionT = 99; // Atharv keeps training while the race is on
           }
           // the hidden medals: pass close to one, on foot or riding, and it's yours
-          const md = (c.medals ??= createMedals(storage()));
+          const md = (c.medals ??= createMedals((c.save ??= createSave(storage()))));
           const got = md.near(r.x, r.z);
           if (got) {
             world.setMedals(md.found());
@@ -886,7 +889,7 @@ export default function Life() {
       if (performance.now() - c.raceEndedAt < 1500) return;
       did(st.id);
       setReward(null);
-      const race = (c.race ??= createRace(storage()));
+      const race = (c.race ??= createRace((c.save ??= createSave(storage()))));
       race.start(performance.now() / 1000);
       c.busy = c.racing = true;
       s.action = "hiit";

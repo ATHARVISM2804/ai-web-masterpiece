@@ -4,6 +4,8 @@
  * Times are in seconds.
  */
 
+import type { Save } from "./save";
+
 export interface Gate {
   x: number;
   z: number;
@@ -11,20 +13,11 @@ export interface Gate {
   r: number;
 }
 
-type Store = Pick<Storage, "getItem" | "setItem"> | null;
-
-const KEY = "life.trial.best";
 // one frame never counts for more than this: a tab that stalled or slept doesn't add its gap
 const MAX_STEP = 0.25;
 
-export function createTrial(store: Store, gates: Gate[]) {
-  let best: number | null = null;
-  try {
-    const v = parseFloat(store?.getItem(KEY) ?? "");
-    if (Number.isFinite(v) && v > 0) best = v;
-  } catch {
-    // private windows can refuse storage; the run still works, it just won't be remembered
-  }
+export function createTrial(save: Save, gates: Gate[]) {
+  let best: number | null = save.read().best.trial ?? null;
   let state: "idle" | "running" | "done" = "idle";
   let elapsed = 0;
   let last = 0;
@@ -49,11 +42,7 @@ export function createTrial(store: Store, gates: Gate[]) {
         state = "done";
         if (best === null || elapsed < best) {
           best = elapsed;
-          try {
-            store?.setItem(KEY, String(best));
-          } catch {
-            // kept for this visit only
-          }
+          save.write((d) => (d.best.trial = elapsed));
         }
       }
       return state;

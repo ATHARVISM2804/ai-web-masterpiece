@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HYROX, NEEDLE_PERIOD, MISS_PENALTY, createRace } from "./hyrox.ts";
+import { createSave } from "./save.ts";
 
 const memory = () => {
   const m = new Map();
@@ -31,7 +32,7 @@ test("the eight HYROX stations, in race order", () => {
 });
 
 test("alternating sides moves you on; the same side twice does nothing", () => {
-  const r = createRace(null);
+  const r = createRace(createSave(null));
   r.start(0);
   assert.equal(r.press("L", 0.1), "rep");
   assert.equal(r.press("L", 0.2), null);
@@ -40,7 +41,7 @@ test("alternating sides moves you on; the same side twice does nothing", () => {
 });
 
 test("a full station moves to the next one", () => {
-  const r = createRace(null);
+  const r = createRace(createSave(null));
   r.start(0);
   clear(r, 0);
   assert.equal(r.station(), 1);
@@ -48,7 +49,7 @@ test("a full station moves to the next one", () => {
 });
 
 test("on a timing station, a hit in the zone counts and a miss costs time", () => {
-  const r = createRace(null);
+  const r = createRace(createSave(null));
   r.start(0);
   let now = 0;
   while (HYROX[r.station()].kind === "alt") now = clear(r, now);
@@ -64,7 +65,7 @@ test("on a timing station, a hit in the zone counts and a miss costs time", () =
 
 test("finishing all eight is done, and the best time is kept", () => {
   const store = memory();
-  const r = createRace(store);
+  const r = createRace(createSave(store));
   r.start(0);
   let now = 0;
   let last = null;
@@ -74,11 +75,11 @@ test("finishing all eight is done, and the best time is kept", () => {
   }
   assert.equal(last, "done");
   assert.ok(r.best() > 0);
-  assert.equal(createRace(store).best(), r.best());
+  assert.equal(createRace(createSave(store)).best(), r.best());
 });
 
 test("presses before the start or after the finish are ignored", () => {
-  const r = createRace(null);
+  const r = createRace(createSave(null));
   assert.equal(r.press("L", 1), null);
   r.start(0);
   let now = 0;
@@ -90,12 +91,12 @@ test("presses before the start or after the finish are ignored", () => {
 
 test("a slower second race doesn't replace the best", () => {
   const store = memory();
-  const a = createRace(store);
+  const a = createRace(createSave(store));
   a.start(0);
   let now = 0;
   while (a.state === "running") now = clear(a, now, 0.1);
   const best = a.best();
-  const b = createRace(store);
+  const b = createRace(createSave(store));
   b.start(100);
   now = 100;
   while (b.state === "running") now = clear(b, now, 0.3);
@@ -105,5 +106,5 @@ test("a slower second race doesn't replace the best", () => {
 test("a broken stored best is ignored", () => {
   const store = memory();
   store.setItem("life.hyrox.best", "fast");
-  assert.equal(createRace(store).best(), null);
+  assert.equal(createRace(createSave(store)).best(), null);
 });

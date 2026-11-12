@@ -6,6 +6,8 @@
  * DOM: Life.tsx draws it. Times are in seconds.
  */
 
+import type { Save } from "./save";
+
 export interface HyroxStation {
   name: string;
   /** The real distance or reps, shown under the name. */
@@ -31,23 +33,14 @@ export const NEEDLE_PERIOD = 1.2;
 export const ZONE = [0.38, 0.62] as const;
 export const MISS_PENALTY = 1;
 
-const KEY = "life.hyrox.best";
-type Store = Pick<Storage, "getItem" | "setItem"> | null;
-
 /** Where the needle is, 0..1, `since` seconds into a station. */
 export const needleAt = (since: number) => {
   const k = (since / NEEDLE_PERIOD) % 1;
   return k < 0.5 ? k * 2 : 2 - k * 2;
 };
 
-export function createRace(store: Store) {
-  let best: number | null = null;
-  try {
-    const v = parseFloat(store?.getItem(KEY) ?? "");
-    if (Number.isFinite(v) && v > 0) best = v;
-  } catch {
-    // storage refused: the race still runs, the best just isn't kept
-  }
+export function createRace(save: Save) {
+  let best: number | null = save.read().best.hyrox ?? null;
   let state: "idle" | "running" | "done" = "idle";
   let start = 0;
   let end = 0;
@@ -90,11 +83,7 @@ export function createRace(store: Store) {
       const t = time(now);
       if (best === null || t < best) {
         best = t;
-        try {
-          store?.setItem(KEY, String(best));
-        } catch {
-          // kept for this visit only
-        }
+        save.write((d) => (d.best.hyrox = t));
       }
       return "done";
     },

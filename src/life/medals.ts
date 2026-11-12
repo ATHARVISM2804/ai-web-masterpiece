@@ -5,6 +5,8 @@
  * picks them up. Found medals are remembered across visits.
  */
 
+import type { Save } from "./save";
+
 export interface Medal {
   id: string;
   /** Said when you find it. */
@@ -16,7 +18,7 @@ export interface Medal {
 }
 
 export const MEDALS: Medal[] = [
-  { id: "shrine", where: "Medal 1, hidden by the shrine", x: -8.4, z: -6.8 },
+  { id: "lounge", where: "Medal 1, down in the sunken lounge", x: -8.8, z: 8.2 },
   { id: "garden", where: "Medal 2, in the garden", x: -9.6, z: 3.2 },
   { id: "deck", where: "Medal 3, behind the gym", x: 15.4, z: -2.6 },
   { id: "lane", where: "Medal 4, down the lane", x: -42, z: 16.4 },
@@ -27,19 +29,10 @@ export const MEDALS: Medal[] = [
 /** How close counts as picking one up, in metres. */
 const REACH = 1.6;
 const SEA_REACH = 3.5;
-const KEY = "life.medals";
 
-type Store = Pick<Storage, "getItem" | "setItem"> | null;
-
-export function createMedals(store: Store) {
+export function createMedals(save: Save) {
   const ids = new Set(MEDALS.map((m) => m.id));
-  const found = new Set<string>();
-  try {
-    const saved = JSON.parse(store?.getItem(KEY) ?? "[]");
-    if (Array.isArray(saved)) saved.forEach((id) => ids.has(id) && found.add(id));
-  } catch {
-    // a broken value, or storage refused: start fresh
-  }
+  const found = new Set(save.read().medals.filter((id) => ids.has(id)));
 
   return {
     /** Pick up a medal you're standing at; its id, or null when there's none new. */
@@ -47,11 +40,7 @@ export function createMedals(store: Store) {
       const m = MEDALS.find((m) => !found.has(m.id) && Math.hypot(x - m.x, z - m.z) < (m.sea ? SEA_REACH : REACH));
       if (!m) return null;
       found.add(m.id);
-      try {
-        store?.setItem(KEY, JSON.stringify([...found]));
-      } catch {
-        // kept for this visit only
-      }
+      save.write((d) => (d.medals = [...found]));
       return m.id;
     },
     has: (id: string) => found.has(id),
