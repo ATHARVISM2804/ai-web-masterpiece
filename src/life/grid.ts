@@ -82,6 +82,8 @@ export interface WorldMap {
   kind(x: number, z: number): Kind;
   /** Ground height in metres; 0 where there is no ground. */
   y(x: number, z: number): number;
+  /** Inside a region's grid, as opposed to the open sea or nowhere. */
+  charted(x: number, z: number): boolean;
 }
 
 /** The regions' grids as one map. Past them all, `sea` is open water and the rest is out of bounds. */
@@ -105,5 +107,6 @@ export function createMap(grids: Grid[], sea: Rect): WorldMap {
       const c = Number.isFinite(x) && Number.isFinite(z) ? at(x, z) : null;
       return c ? c[0].cm[c[1]] / 100 : 0;
     },
+    charted: (x, z) => Number.isFinite(x) && Number.isFinite(z) && at(x, z) !== null,
   };
 }

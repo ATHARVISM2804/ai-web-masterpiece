@@ -11,7 +11,8 @@ import type { Zone } from "./chapters";
 import { work } from "@/content/site";
 import { M, rbox, ball, at, group, paint, screen, rest, sit, type Person } from "./kit";
 import { castFrom, rig, type Body, type CastId } from "./cast";
-import { SEA_LEVEL, groundY, swell, type PlayState } from "./play";
+import { SEA_LEVEL, groundY, swell, setMap, type PlayState } from "./play";
+import { fetchRegions } from "./regions";
 import { createSky } from "./sky";
 import { TRIAL_GATES, TRIAL_START } from "./trial";
 import { MEDALS } from "./medals";
@@ -257,12 +258,14 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
     part(key)(1);
     return t;
   };
-  const [gltf, men, skyMap, lampMap] = await Promise.all([
+  const [regions, gltf, men, skyMap, lampMap] = await Promise.all([
+    fetchRegions(),
     loader.loadAsync("/life/villa.glb", part("villa")).then((g) => (part("villa")(1), g)),
     loader.loadAsync("/life/men.glb", part("men")).then((g) => (part("men")(1), g)),
     lightmap("/life/villa_sky.webp", "sky"),
     lightmap("/life/villa_lamp.webp", "lamp"),
   ]);
+  setMap(regions.map);
   const cast = castFrom(men.scene);
   Object.values(cast).forEach((b) => {
     b.root.visible = false;

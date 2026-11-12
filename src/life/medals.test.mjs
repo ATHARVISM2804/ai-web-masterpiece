@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { MEDALS, createMedals } from "./medals.ts";
 import { createSave } from "./save.ts";
 import { walkable } from "./play.ts";
+import { loadMap } from "./testmap.mjs";
+
+loadMap();
 
 const memory = () => {
   const m = new Map();

@@ -3,6 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SPAWNS, SITE, bookWith, spawnFrom, xPost } from "./links.ts";
 import { walkable } from "./play.ts";
+import { loadMap } from "./testmap.mjs";
+
+loadMap();
 
 test("a post on X carries the text and the link, encoded", () => {
   const u = new URL(xPost("Beach run 0:41.2 & a new best", "https://www.atharvgolait.dev/?at=lane"));

@@ -3,6 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STOPS, createTour } from "./tour.ts";
 import { rideable } from "./play.ts";
+import { loadMap } from "./testmap.mjs";
+
+loadMap();
 
 test("every stop is somewhere the scooter can get to", () => {
   assert.ok(STOPS.length >= 5);

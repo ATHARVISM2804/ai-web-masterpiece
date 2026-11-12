@@ -46,8 +46,8 @@ def classify(floor, sea_y, mat):
     depth = 0.0 if sea_y is None else sea_y - floor
     if depth > 1.3:
         return DEEP
-    if depth >= 0.1:
-        return SHALLOW  # the pool, about a metre, is for wading
+    if depth >= 0.5:
+        return SHALLOW  # waist-deep, like the pool: for wading. Ankle-deep is still the ground it covers
     if mat in ROAD_MATS:
         return ROAD
     return SAND if mat == "sand" else WALK

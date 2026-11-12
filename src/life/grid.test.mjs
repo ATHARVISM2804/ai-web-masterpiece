@@ -44,6 +44,7 @@ test("edges", () => {
   assert.equal(map.kind(-0.01, 0.2), KIND.blocked);
   assert.equal(map.kind(0, 0), KIND.walk, "the near edge is inside");
   assert.equal(map.y(5, 0), 0);
+  assert.ok(map.charted(0.6, 0.6) && !map.charted(1.0, 0.2) && !map.charted(NaN, 0), "charted is inside a grid, not the open sea");
 });
 
 test("the first grid that covers a point answers", () => {

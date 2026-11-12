@@ -24,7 +24,7 @@ export interface Spawn {
 
 /** Spots a link can start you at: `?at=studio`. */
 export const SPAWNS: Record<string, Spawn> = {
-  studio: { x: 5.9, z: -0.9, yaw: Math.PI },
+  studio: { x: 6.4, z: -0.9, yaw: Math.PI },
   gym: { x: 10.6, z: 1.6, yaw: Math.PI },
   pool: { x: 6.0, z: 11.6, yaw: Math.PI },
   lane: { x: 8.5, z: 16.3, yaw: Math.PI / 2 },

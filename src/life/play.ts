@@ -5,6 +5,8 @@
  * idea of where you can go. Coordinates are three.js world units (metres).
  */
 
+import { KIND, type WorldMap } from "./grid.ts";
+
 export type Mode = "walk" | "scooter" | "jetski";
 
 export interface Parked {
@@ -29,8 +31,10 @@ export interface PlayState {
   actionT: number;
   scooter: Parked;
   jetski: Parked;
-  /** Waist-deep in the pool. */
+  /** Waist-deep in the pool, or in the shallows. */
   wading: boolean;
+  /** Out of his depth, on foot: he swims. */
+  swimming: boolean;
 }
 
 export interface PlayInput {
@@ -93,68 +97,35 @@ export const STATIONS: Station[] = [
   { id: "warung", label: "Warung", verb: "Grab lunch", x: -6.5, z: 17.4, reach: 2.4, on: ["walk", "scooter"], note: "Nasi campur and a fresh coconut, 40k rupiah." },
 ];
 
-type Rect = [number, number, number, number]; // x0, x1, z0, z1
-const inside = (x: number, z: number, [x0, x1, z0, z1]: Rect) => x > x0 && x < x1 && z > z0 && z < z1;
-
 /* ---------------- where you can be ---------------- */
 
-const PLOT: Rect = [-11.7, 16.7, -10.7, 13.8];
-const LANE: Rect = [-60, 150, 14.5, 18.2];
-const GATE: Rect = [2.25, 3.75, 13.4, 14.8];
-const BEACH: Rect = [140, 189, -200, 200];
-const SEA: Rect = [186, 900, -500, 500];
-const POOL: Rect = [-6.0, 8.6, 6.0, 10.4];
-const LOUNGE: Rect = [-10.6, -7.0, 6.4, 10.0];
-const GYM: Rect = [8.8, 14.4, -3.9, 2.9];
+// The ground comes from the regions' grids, baked from the model (blender/regions.py):
+// what kind each half-metre is, and how high. Until a map is handed over, nowhere is.
+let map: WorldMap = { kind: () => KIND.blocked, y: () => 0, charted: () => false };
 
-// things you walk round
-const SOLID: Rect[] = [
-  [-6.2, 6.2, -4.4, -3.9], // back wall
-  [-6.4, -5.9, -4.4, 4.2], // left wall
-  [-4.6, -1.8, -1.35, -0.15], // kitchen island
-  [-5.85, -0.55, -3.9, -3.05], // kitchen counter
-  [-5.9, -4.95, -2.7, -0.8], // fridge and tall unit
-  [1.35, 5.25, -2.45, -1.3], // sofa
-  [0.35, 1.55, -1.3, 1.7], // second sofa
-  [2.05, 4.65, -0.8, 0.8], // teak beams
-  [0.85, 5.6, -3.9, -2.85], // stair garden
-  [-0.12, 0.12, -3.9, -0.2], // the teak screen
-  [-0.12, 0.12, 1.6, 4.2],
-  [8.9, 12.9, 6.3, 10.1], // swim-up bar
-  [9.0, 11.4, -9.8, -7.6], // sauna
-  [12.4, 14.4, -9.7, -6.1], // ice baths
-  [15.5, 16.2, -10.0, -9.2], // shower wall
-  [-11.2, -9.6, -10.2, -8.4], // shrine
-  [-8.9, -4.1, 18.6, 22.0], // warung
-  [1.4, 7.6, 18.7, 23.4], // kopi
-  [9.4, 10.6, -3.7, -0.9], // rack
-];
+/** The world's ground: the page gives the baked grids, tests give theirs. */
+export function setMap(m: WorldMap) {
+  map = m;
+}
 
+/** On foot: anywhere the grids say isn't blocked. The open sea past them is for the jet ski. */
 export function walkable(x: number, z: number) {
-  const where = inside(x, z, PLOT) || inside(x, z, LANE) || inside(x, z, GATE) || inside(x, z, BEACH);
-  return where && !SOLID.some((r) => inside(x, z, r));
+  return map.charted(x, z) && map.kind(x, z) !== KIND.blocked;
 }
 
-// a scooter keeps to roads, the garden and the sand: never indoors or in the pool
-const RIDE_BLOCKS: Rect[] = [[-6.4, 6.4, -4.4, 4.4], [-6.2, 8.8, 5.85, 10.6], LOUNGE, GYM, [8.5, 16.7, -10.7, -4.3], ...SOLID];
-
+// a scooter keeps to roads, lanes and the sand
 export function rideable(x: number, z: number) {
-  const where = inside(x, z, PLOT) || inside(x, z, LANE) || inside(x, z, GATE) || inside(x, z, [140, 186, -200, 200]);
-  return where && !RIDE_BLOCKS.some((r) => inside(x, z, r));
+  const k = map.kind(x, z);
+  return k === KIND.road || (k === KIND.sand && map.y(x, z) > SEA_LEVEL - 0.05); // dry sand: not the wash
 }
 
-const DECKS: Rect[] = [[-11, 13, 4.2, 12.5]];
+const afloat = (x: number, z: number) => {
+  const k = map.kind(x, z);
+  return k === KIND.shallow || k === KIND.deep;
+};
 
 export function groundY(x: number, z: number) {
-  if (x > 140) return -0.65 - Math.max(0, x - 150) * 0.024; // the beach shelves into the sea
-  if (z > 14.2) return -0.32; // the lane
-  if (inside(x, z, POOL)) return -1.1; // standing on the pool floor
-  if (inside(x, z, LOUNGE)) return -0.45;
-  if (inside(x, z, GYM)) return 0.18;
-  if (inside(x, z, [-6.2, 6.2, -4.2, 4.2])) return 0; // indoors
-  if (inside(x, z, [8.6, 16.6, -10.6, -4.4])) return 0; // wellness deck
-  if (DECKS.some((r) => inside(x, z, r))) return 0;
-  return -0.3; // lawn
+  return map.y(x, z);
 }
 
 export const SEA_LEVEL = -1.53;
@@ -169,8 +140,9 @@ export function startState(): PlayState {
     mode: "walk", x: 0.5, z: 11.9, y: 0, yaw: Math.PI / 2, speed: 0, steer: 0, lean: 0, wheel: 0,
     action: null, actionT: 0,
     scooter: { x: 6.6, z: 15.9, yaw: Math.PI / 2 },
-    jetski: { x: 189.5, z: 3.0, yaw: Math.PI / 2 },
+    jetski: { x: 197.5, z: 3.0, yaw: Math.PI / 2 },
     wading: false,
+    swimming: false,
   };
 }
 
@@ -182,7 +154,7 @@ export function step(s: PlayState, input: PlayInput, dt: number, t: number) {
     s.speed = 0;
     return;
   }
-  if (s.mode === "walk") walk(s, input, dt);
+  if (s.mode === "walk") walk(s, input, dt, t);
   else if (s.mode === "scooter") ride(s, input, dt);
   else jet(s, input, dt, t);
 }
@@ -190,9 +162,11 @@ export function step(s: PlayState, input: PlayInput, dt: number, t: number) {
 // the shortest way round from one heading to another
 const angleTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-function walk(s: PlayState, input: PlayInput, dt: number) {
-  s.wading = inside(s.x, s.z, POOL);
-  const top = (input.run ? 5.2 : 1.9) * (s.wading ? 0.45 : 1);
+function walk(s: PlayState, input: PlayInput, dt: number, t: number) {
+  const under = map.kind(s.x, s.z);
+  s.wading = under === KIND.shallow;
+  s.swimming = under === KIND.deep;
+  const top = s.swimming ? (input.run ? 2.2 : 1.3) : (input.run ? 5.2 : 1.9) * (s.wading ? 0.45 : 1);
   let target: number;
   if (input.moveX !== undefined && input.moveZ !== undefined) {
     // the stick says where to go; he turns to face it, quickly but not instantly
@@ -215,7 +189,9 @@ function walk(s: PlayState, input: PlayInput, dt: number) {
     s.z = nz;
   } else if (walkable(nx, s.z)) s.x = nx;
   else if (walkable(s.x, nz)) s.z = nz;
-  s.y += (groundY(s.x, s.z) - s.y) * Math.min(1, dt * 10);
+  // afloat, he rides the swell; otherwise his feet find the ground
+  const y = s.swimming ? SEA_LEVEL + swell(s.x, s.z, t) * 0.5 : groundY(s.x, s.z);
+  s.y += (y - s.y) * Math.min(1, dt * (s.swimming ? 4 : 10));
   s.wheel += Math.abs(s.speed) * dt * (input.run ? 2.6 : 3.4);
   s.lean = 0;
 }
@@ -253,7 +229,7 @@ function jet(s: PlayState, input: PlayInput, dt: number, t: number) {
   turn(s, input, dt, 15, 1.5);
   const nx = s.x + Math.sin(s.yaw) * s.speed * dt;
   const nz = s.z + Math.cos(s.yaw) * s.speed * dt;
-  if (inside(nx, nz, SEA)) {
+  if (afloat(nx, nz)) {
     s.x = nx;
     s.z = nz;
   } else s.speed *= -0.3;
@@ -280,7 +256,7 @@ export function options(s: PlayState): Station | null {
   }
   if (s.mode === "scooter" && Math.abs(s.speed) < 1.5)
     return { id: "off", label: "Scooter", verb: "Hop off", x: s.x, z: s.z, reach: 1, on: ["scooter"] };
-  if (s.mode === "jetski" && s.x < 194 && Math.abs(s.speed) < 3)
+  if (s.mode === "jetski" && s.x < 200 && Math.abs(s.speed) < 3)
     return { id: "ashore", label: "Beach", verb: "Go ashore", x: s.x, z: s.z, reach: 1, on: ["jetski"] };
   let best: Station | null = null;
   let d = Infinity;
@@ -304,5 +280,10 @@ export function swap(s: PlayState, st: Station) {
     s.x += Math.cos(s.yaw) * 0.9;
     s.z -= Math.sin(s.yaw) * 0.9;
     s.speed = 0;
-  } else if (st.id === "ashore") Object.assign(s, { mode: "walk", x: 184.5, speed: 0, yaw: -Math.PI / 2 });
+  } else if (st.id === "ashore") {
+    // wade in: the first dry sand west of the ski, and a step up it
+    let x = s.x;
+    while (x > s.x - 40 && (afloat(x, s.z) || !walkable(x, s.z))) x -= 0.5;
+    Object.assign(s, { mode: "walk", x: walkable(x - 1, s.z) ? x - 1 : x, speed: 0, yaw: -Math.PI / 2 });
+  }
 }

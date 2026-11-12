@@ -10,6 +10,8 @@ import rules
 
 # the walker: how far up he can step, how tall he is, how wide
 STEP, HEAD, KNEE, RADIUS = 0.55, 1.7, 0.6, 0.25
+# ...but only onto ground and platforms: nobody walks up onto the sofa or the coffee table
+FURNITURE_STEP, FURNITURE_M2 = 0.2, 12.0
 # a plumb line inside a wall meets no face until the wall's top: how far up to look for one
 SOLID = 2.4
 # hopping into water and climbing out again is a bigger step
@@ -60,12 +62,13 @@ def _trees(bounds):
     """The solid world and the water over a patch of ground, as two ray-cast trees."""
     x0, x1, z0, z1 = bounds
     dg = bpy.context.evaluated_depsgraph_get()
-    solid = ([], [], [])  # verts, polys, each poly's material
+    solid = ([], [], [])  # verts, polys, each poly's (material, is it furniture?)
     water = ([], [], [])
     for o in meshes():
         b = bbox(o)
         if b[1] < x0 - 1 or b[0] > x1 + 1 or b[3] < z0 - 1 or b[2] > z1 + 1:
             continue
+        small = (b[1] - b[0]) * (b[3] - b[2]) < FURNITURE_M2
         ev = o.evaluated_get(dg)
         me = ev.to_mesh()
         mw = ev.matrix_world
@@ -83,7 +86,7 @@ def _trees(bounds):
             base = len(verts)
             verts.extend(vx)
             polys.append(tuple(range(base, base + len(vx))))
-            mats.append(name)
+            mats.append((name, small))
         ev.to_mesh_clear()
     tree = lambda g: BVHTree.FromPolygons(g[0], g[1], all_triangles=False) if g[1] else None
     return tree(solid), solid[2], tree(water)
@@ -173,6 +176,8 @@ def bake_grid(rid, out_dir, png_dir):
                 continue
             best = min(cand[n], key=lambda f: abs(f[0] - h))
             gap = abs(best[0] - h)
+            if mats[best[1]][1] and gap > FURNITURE_STEP:
+                continue
             if gap > STEP:
                 # the pool's edge: into the water, or out of it
                 nx_, nz_ = centre(*n)
@@ -210,7 +215,7 @@ def bake_grid(rid, out_dir, png_dir):
                         blocked = True
                         break
             cms[i] = round(h * 100)
-            kinds[i] = rules.BLOCKED if blocked else rules.classify(h, w, mats[index])
+            kinds[i] = rules.BLOCKED if blocked else rules.classify(h, w, mats[index][0])
     with open(os.path.join(out_dir, f"{rid}.grid"), "wb") as f:
         f.write(rules.encode(x0, z0, cell, nx, nz, kinds, cms))
 

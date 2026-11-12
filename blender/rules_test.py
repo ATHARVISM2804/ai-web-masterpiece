@@ -15,7 +15,8 @@ assert classify(None, None, None) == 0
 assert classify(None, -1.54, None) == 5
 assert classify(-1.15, -0.09, "pooltile") == 4
 assert classify(-1.6, -1.54, "sand") == 3
-assert classify(-1.75, -1.54, "sand") == 4
+assert classify(-1.75, -1.54, "sand") == 3, "ankle-deep is still sand"
+assert classify(-2.2, -1.54, "sand") == 4
 assert classify(-3.2, -1.54, "sand") == 5
 assert classify(-0.36, None, "pavers") == 2
 assert classify(-0.3, None, "lawn") == 1
