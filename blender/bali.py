@@ -382,16 +382,15 @@ def build(M, F, R):
     if curves:
         bpy.context.view_layer.objects.active = curves[0]
         bpy.ops.object.convert(target="MESH")
-    near, mid, far = [], [], []
+    # one mesh per region (regions.py exports them apart), by where the geometry is
+    import regions
+    groups = {}
     for o in list(C.objects) + list(Gd.objects):
-        if o.type != "MESH" or o.data.users > 1:
+        if o.type != "MESH" or o.data.users > 1 or not len(o.data.vertices):
             continue
-        mw = o.matrix_world
-        reach = max((mw @ v.co).length for v in o.data.vertices)
-        (near if reach < 40 else mid if reach < 260 else far).append(o)
-    for group, nm in ((near, "bali_near"), (mid, "bali_mid"), (far, "bali_far")):
-        if not group:
-            continue
+        groups.setdefault(regions.region_of(o), []).append(o)
+    for rid, group in groups.items():
+        nm = f"bali_{rid}"
         bpy.ops.object.select_all(action="DESELECT")
         for o in group:
             o.select_set(True)

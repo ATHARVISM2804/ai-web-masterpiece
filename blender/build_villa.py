@@ -457,12 +457,15 @@ if os.environ.get("VILLA_BAKE"):
     bake.run(os.environ["VILLA_BAKE"], [V, I])
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-out = argv[0] if argv else os.path.join(ROOT, "villa.glb")
+out = argv[0] if argv else os.path.join(ROOT, "regions")
 if len(argv) > 1:
     import preview
     preview.render(argv[1:])
-bpy.ops.export_scene.gltf(
-    filepath=out, export_format="GLB", export_apply=True, export_yup=True, export_extras=True,
+# the world leaves in regions, each with the grid of where you can walk in it
+import regions
+regions.bake_grids(out, os.path.join(ROOT, "out"))
+regions.export_all(
+    out, export_format="GLB", export_apply=True, export_yup=True, export_extras=True,
     export_lights=False, export_cameras=False, export_image_format="AUTO",
 )
 print("EXPORTED", out)

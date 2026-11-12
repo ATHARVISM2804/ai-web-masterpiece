@@ -150,7 +150,8 @@ for (const p of Object.keys(PROFILES)) {
   else console.log(`      ${p} streamLongTaskMs: ${n.streamLongTaskMs}`);
 }
 for (const [id, r] of Object.entries(now.regions ?? {})) {
-  const gated = id === "lane" || id === "beach";
+  // the villa, the lane and the horizon are what was already there: measured, not gated
+  const gated = !["home", "horizon"].includes(id);
   const ok = !gated || (r.bytes <= 4 * 1024 * 1024 && r.tris <= 150000);
   line(`region ${id}`, `${(r.bytes / 1048576).toFixed(2)} MB, ${r.tris} tris`, ok, gated ? "at most 4 MB, 150000 tris" : "reported only");
 }

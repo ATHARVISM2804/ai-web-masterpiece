@@ -1,0 +1,54 @@
+{
+ "sea": [
+  196,
+  900,
+  -500,
+  500
+ ],
+ "regions": [
+  {
+   "id": "home",
+   "bounds": [
+    -110,
+    152,
+    -110,
+    130
+   ],
+   "grids": [
+    "/life/regions/villa.grid",
+    "/life/regions/lane.grid"
+   ],
+   "pre": true,
+   "keep": false,
+   "model": "/life/regions/home.glb",
+   "bytes": 11563884,
+   "tris": 576287
+  },
+  {
+   "id": "beach",
+   "bounds": [
+    138,
+    400,
+    -300,
+    300
+   ],
+   "grids": [
+    "/life/regions/beach.grid"
+   ],
+   "pre": false,
+   "keep": false,
+   "model": "/life/regions/beach.glb",
+   "bytes": 1197808,
+   "tris": 74398
+  },
+  {
+   "id": "horizon",
+   "grids": [],
+   "pre": true,
+   "keep": true,
+   "model": "/life/regions/horizon.glb",
+   "bytes": 170960,
+   "tris": 150616
+  }
+ ]
+}

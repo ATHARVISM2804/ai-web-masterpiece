@@ -278,3 +278,11 @@
 - [ ] **Step 2:** Confirm the rectangles are gone: `grep -nE "PLOT|SOLID|RIDE_BLOCKS|type Rect = " src/life/play.ts`. Expected: no output.
 - [ ] **Step 3:** Update the memory file: regions, grid, save module, `/play`, the guard command, and that M2 (people and traffic) is next.
 - [ ] **Step 4:** Tell Atharv it is ready to try on his own phone (spec 10.9), with the numbers from Step 1 and the list of rulings. Pushing and merging wait for his word.
+
+---
+
+## Changes made while building (see the ledger's rulings)
+
+- **Task 4:** the villa and the lane share one model file, `home.glb` (region id `home`, grids `villa` and `lane`). Split apart, their shared textures were downloaded twice and the title screen waited for 1.7 MB more. So the manifest's regions are `home`, `beach`, `horizon`, each with `grids: string[]`; wherever Tasks 5–7 say "villa" or "lane" as a *model* region, read `home`.
+- **Task 4:** the bake also feels sideways for walls, treats only the bottom as ground under water, and lets a wet cell ignore the pool's own walls. Step height is 0.55 m, the obstruction band 0.6–1.7 m.
+- **Task 1:** the guard gates on draw calls and triangles per frame (exact); frame rate only catches a collapse (below 0.7×).

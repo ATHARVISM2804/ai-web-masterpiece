@@ -1,6 +1,6 @@
 // Rebuild public/life/villa-ar.glb from villa.glb (needs: npm i --no-save @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer sharp draco3dgltf)
-//   node blender/ar_extract.mjs public/life/villa.glb public/life/villa-ar.glb
-// villa.glb (the whole island) -> ar.glb: just the villa plot, desk-sized, no meshopt or instancing,
+//   node blender/ar_extract.mjs blender/villa.full.glb public/life/villa-ar.glb
+// villa.full.glb (the whole island, left by blender/build.sh) -> ar.glb: just the villa plot, desk-sized, no meshopt or instancing,
 // so model-viewer, Android Scene Viewer and iOS Quick Look (via model-viewer's USDZ export) all read it
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -19,7 +19,7 @@ const doc = await io.read(src);
 const root = doc.getRoot();
 const IN = (x, z) => x > -12.6 && x < 17.4 && z > -11.6 && z < 14.4;
 // the island's far and middle rings go
-for (const n of root.listNodes()) if (['bali_far', 'bali_mid'].includes(n.getName())) n.dispose();
+for (const n of root.listNodes()) if (['bali_horizon', 'bali_beach'].includes(n.getName())) n.dispose();
 // instanced plants and lamps: keep only the copies on the plot
 for (const n of root.listNodes()) {
   const inst = n.getExtension('EXT_mesh_gpu_instancing');

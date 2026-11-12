@@ -26,3 +26,7 @@ dist-ssr
 # Blender build inputs: downloaded models, textures and MakeHuman data (blender/ph_get.py fetches them)
 blender/assets/
 __pycache__/
+
+# Blender build leftovers: the grids as pictures, the unsplit model for the AR extract
+blender/out/
+blender/villa.full.glb
