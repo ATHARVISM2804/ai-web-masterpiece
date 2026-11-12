@@ -1,0 +1,54 @@
+{
+  "laptop": {
+    "fps": {
+      "studio": 71.3,
+      "gym": 71,
+      "pool": 56.3,
+      "lane": 73.7,
+      "beach": 60.7
+    },
+    "calls": {
+      "studio": 372,
+      "gym": 362,
+      "pool": 405,
+      "lane": 345,
+      "beach": 271
+    },
+    "tris": {
+      "studio": 3895980,
+      "gym": 3846448,
+      "pool": 3939397,
+      "lane": 3776512,
+      "beach": 4510915
+    },
+    "loadLongTaskMs": 204,
+    "preTitleBytes": 16839653,
+    "streamLongTaskMs": null
+  },
+  "phone": {
+    "fps": {
+      "studio": 107.7,
+      "gym": 116.3,
+      "pool": 105.7,
+      "lane": 91.7,
+      "beach": 116
+    },
+    "calls": {
+      "studio": 354,
+      "gym": 332,
+      "pool": 370,
+      "lane": 351,
+      "beach": 256
+    },
+    "tris": {
+      "studio": 2415067,
+      "gym": 2342209,
+      "pool": 2444945,
+      "lane": 2314831,
+      "beach": 2785678
+    },
+    "loadLongTaskMs": 220,
+    "preTitleBytes": 16839653,
+    "streamLongTaskMs": null
+  }
+}

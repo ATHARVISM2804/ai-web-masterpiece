@@ -58,6 +58,9 @@ const DESK = CHAPTERS.find((c) => c.zone === "build")!;
 const HEAD = [-3, 4.75, -3.2] as const;
 const SHOULDER = [-1.3, 5.25, -3.55] as const;
 
+// dev builds, and any build opened with ?bench, hand the game to headless tests and the perf guard
+const BENCH = import.meta.env.DEV || (typeof location !== "undefined" && new URLSearchParams(location.search).has("bench"));
+
 const REDUCED = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // private windows can refuse storage outright
@@ -182,7 +185,7 @@ export default function Life() {
   useEffect(() => {
     lockScroll(true); // this page moves itself; the site's smooth scroll stands down
     const c = ctl.current;
-    if (import.meta.env.DEV) (window as unknown as { __play: typeof c }).__play = c; // for testing the game headless
+    if (BENCH) (window as unknown as { __play: typeof c }).__play = c; // for testing the game headless
     let raf = 0;
     let disposed = false;
     let dispose = () => undefined as void;
@@ -349,7 +352,7 @@ export default function Life() {
       c.medals ??= createMedals(storage());
       world.setMedals(c.medals.found());
       setMedalCount(c.medals.count());
-      if (import.meta.env.DEV) (window as unknown as { __world: typeof world }).__world = world;
+      if (BENCH) (window as unknown as { __world: typeof world }).__world = world;
       const onResize = () => world.resize();
       addEventListener("resize", onResize);
 
