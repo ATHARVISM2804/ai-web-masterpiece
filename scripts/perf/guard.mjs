@@ -77,8 +77,11 @@ async function measure(profile) {
   out.loadLongTaskMs = Infinity;
   for (let i = 0; i < 3; i++) {
     const { page, bytes } = await open(profile, "");
-    await page.waitForSelector(".title__menu", { visible: true, timeout: 180000 });
+    // what the title waits for: everything up to the world being ready. (The beach starts coming
+    // in behind the title straight after, and is not part of the wait.)
+    await page.waitForFunction(() => window.__world, { timeout: 180000 });
     out.preTitleBytes = bytes();
+    await page.waitForSelector(".title__menu", { visible: true, timeout: 180000 });
     out.loadLongTaskMs = Math.min(out.loadLongTaskMs, Math.round(await page.evaluate(() => window.__long)));
     await page.close();
   }
@@ -95,19 +98,16 @@ async function measure(profile) {
     await page.close();
   }
   {
-    // the beach comes in behind the title screen: the longest the page blocks while it does, next to
-    // the longest it blocks anyway in the two seconds after (the glass cards sample the canvas)
+    // the beach comes in behind the title screen: the longest its loader holds the page in one go,
+    // as the loader itself times it (long tasks can't say: the page has others of its own)
     const { page } = await open(profile, "");
     await page.waitForFunction(() => window.__world, { timeout: 180000 });
-    Object.assign(out, await page.evaluate(async () => {
-      if (!window.__world.loaded) return { streamLongTaskMs: null, idleLongTaskMs: null };
+    out.streamLongTaskMs = await page.evaluate(async () => {
+      if (!window.__world.loaded) return null;
       const t0 = performance.now();
       while (!window.__world.loaded("beach") && performance.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 20));
-      const t1 = performance.now();
-      await new Promise((r) => setTimeout(r, 2000));
-      const max = (a, b) => Math.round(Math.max(0, ...window.__tasks.filter((t) => t[0] >= a && t[0] < b).map((t) => t[1])));
-      return { streamLongTaskMs: window.__world.loaded("beach") ? max(t0, t1) : -1, idleLongTaskMs: max(t1, t1 + 2000) };
-    }));
+      return window.__world.loaded("beach") ? Math.round(window.__world.debug.streamMaxMs) : -1;
+    });
     await page.close();
   }
   return out;
@@ -147,10 +147,8 @@ for (const p of Object.keys(PROFILES)) {
     line(`${p} triangles ${s}`, n.tris[s], n.tris[s] <= b.tris[s] * 1.1, `at most ${Math.floor(b.tris[s] * 1.1)}`);
     line(`${p} fps ${s}`, n.fps[s], n.fps[s] >= b.fps[s] * 0.7, `at least ${(b.fps[s] * 0.7).toFixed(1)}`);
   }
-  if (n.streamLongTaskMs !== null && p === "laptop") {
-    const cap = Math.max(60, Math.round(n.idleLongTaskMs * 1.2));
-    line(`${p} streamLongTaskMs`, n.streamLongTaskMs, n.streamLongTaskMs >= 0 && n.streamLongTaskMs <= cap, `at most ${cap}: 60, or 1.2x the page at rest, ${n.idleLongTaskMs}`);
-  } else console.log(`      ${p} streamLongTaskMs: ${n.streamLongTaskMs} (at rest ${n.idleLongTaskMs})`);
+  if (n.streamLongTaskMs !== null && p === "laptop") line(`${p} streamLongTaskMs`, n.streamLongTaskMs, n.streamLongTaskMs >= 0 && n.streamLongTaskMs <= 60, "at most 60");
+  else console.log(`      ${p} streamLongTaskMs: ${n.streamLongTaskMs}`);
 }
 for (const [id, r] of Object.entries(now.regions ?? {})) {
   // the villa, the lane and the horizon are what was already there: measured, not gated

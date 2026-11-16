@@ -16,6 +16,7 @@ export const AppShell = () => (
     <SmoothScroll />
     <Routes>
       <Route path="/" element={<Life />} />
+      <Route path="/play" element={<Life play />} />
       <Route path="/classic" element={<Index />} />
       <Route path="/os" element={<div style={{ position: "fixed", inset: 0 }}><AtharvOS /></div>} />
       {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

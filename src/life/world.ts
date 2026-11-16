@@ -11,7 +11,7 @@ import type { Zone } from "./chapters";
 import { work } from "@/content/site";
 import { M, rbox, ball, at, group, paint, screen, rest, sit, type Person } from "./kit";
 import { castFrom, rig, type Body, type CastId } from "./cast";
-import { SEA_LEVEL, groundY, swell, setMap, type PlayState } from "./play";
+import { SEA_LEVEL, SWIM_DEPTH, groundY, swell, setMap, type PlayState } from "./play";
 import { createStreamer, fetchRegions, regionAt } from "./regions";
 import { createSky } from "./sky";
 import { TRIAL_GATES, TRIAL_START } from "./trial";
@@ -793,22 +793,27 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
     const dt = Math.min(0.05, t - sprayLast);
     sprayLast = t;
     // stepping into the pool: a burst of drops, and the camera ducks with you
-    const wading = !!play && play.mode === "walk" && play.wading && !play.action;
+    // ...or into the sea, where the shelf drops away
+    const wading = !!play && play.mode === "walk" && (play.wading || play.swimming) && !play.action;
+    const top = play?.swimming ? SEA_LEVEL : POOL_TOP;
     if (wading && !wasWading && play) {
       for (let k = 0; k < 60; k++) {
         const i = sprayNext++ % SPRAY;
         const a = Math.random() * Math.PI * 2;
         const out = 0.6 + Math.random() * 1.2;
-        sprayPos.set([play.x + Math.cos(a) * 0.3, POOL_TOP, play.z + Math.sin(a) * 0.3], i * 3);
+        sprayPos.set([play.x + Math.cos(a) * 0.3, top, play.z + Math.sin(a) * 0.3], i * 3);
         sprayVel.set([Math.cos(a) * out, 1.5 + Math.random() * 2, Math.sin(a) * out], i * 3);
         sprayLife[i] = 0.9 + Math.random() * 0.6;
-        sprayFloor[i] = POOL_TOP;
+        sprayFloor[i] = top;
       }
       dipAt = t;
     }
     wasWading = wading;
     const jetOn = !!play && play.mode === "jetski" && Math.abs(play.speed) > 1.5;
-    if (play) foam.update(t, jetOn, play.x - Math.sin(play.yaw) * 1.4, SEA_LEVEL + 0.04, play.z - Math.cos(play.yaw) * 1.4, play.yaw);
+    // a swimmer leaves a wake too, close behind his feet
+    const wake = jetOn || (!!play && play.mode === "walk" && play.swimming && Math.abs(play.speed) > 0.8);
+    const back = jetOn ? 1.4 : 0.9;
+    if (play) foam.update(t, wake, play.x - Math.sin(play.yaw) * back, SEA_LEVEL + 0.04, play.z - Math.cos(play.yaw) * back, play.yaw);
     const on = play && play.mode === "jetski" && Math.abs(play.speed) > 1.5;
     if (on && play) {
       const n = Math.ceil(Math.abs(play.speed) * 0.7);
@@ -1384,6 +1389,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
     p.root.visible = true;
     rest(p);
     p.root.position.set(s.x, s.y, s.z);
+    p.root.rotation.order = "XYZ";
     p.root.rotation.set(0, s.yaw, 0);
     if (s.mode === "scooter") {
       wheels.forEach((w) => (w.rotation.x = s.wheel));
@@ -1403,9 +1409,32 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
       astride(p, 0.47, s.steer, Math.min(0.12, Math.abs(s.speed) * 0.006));
       return;
     }
-    // on foot: a walk that becomes a run with speed
     const v = Math.abs(s.speed);
     const w = s.wheel;
+    if (s.swimming) {
+      // out of his depth: front crawl when he moves, treading water when he doesn't
+      const go = Math.min(1, v / 0.6);
+      // he lies along the surface, turned about his hips, not his feet
+      const lie = 1.36 * go + 0.1 * (1 - go);
+      // s.y is his feet were he standing in it; the surface is SWIM_DEPTH above
+      const deep = 0.08 * go + 0.42 * (1 - go) - SWIM_DEPTH;
+      p.root.rotation.order = "YXZ";
+      p.root.rotation.x = lie;
+      p.root.position.set(s.x - Math.sin(s.yaw) * Math.sin(lie) * p.hipY, s.y - deep - Math.cos(lie) * p.hipY, s.z - Math.cos(s.yaw) * Math.sin(lie) * p.hipY);
+      p.head.rotation.x = -0.9 * go;
+      // arms turn over one after the other; still, they scull out to the sides
+      p.armL.rotation.x = -(w % (Math.PI * 2)) * go;
+      p.armR.rotation.x = -((w + Math.PI) % (Math.PI * 2)) * go;
+      p.armL.rotation.z = (-1.15 + Math.sin(t * 2.4) * 0.25) * (1 - go);
+      p.armR.rotation.z = (1.15 - Math.sin(t * 2.4) * 0.25) * (1 - go);
+      p.elbowL.rotation.x = p.elbowR.rotation.x = -0.3;
+      const kick = Math.sin(w * 3) * 0.25 * go + Math.sin(t * 3.1) * 0.3 * (1 - go);
+      p.legL.rotation.x = kick;
+      p.legR.rotation.x = -kick;
+      p.kneeL.rotation.x = p.kneeR.rotation.x = 0.12 + 0.25 * (1 - go);
+      return;
+    }
+    // on foot: a walk that becomes a run with speed
     const sw = Math.sin(w);
     const amp = Math.min(1, v / 1.6);
     const run = Math.min(1, Math.max(0, (v - 2.2) / 2.5));
@@ -1665,12 +1694,19 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
   report(1);
 
   /* ---------- regions that arrive while you play: a little each frame, never a freeze ---------- */
-  const tick = () => new Promise((r) => setTimeout(r, 0));
+  // the longest it has held the page in one go, for the perf guard
+  let streamMaxMs = 0;
+  let mark = 0;
+  const tick = async () => {
+    streamMaxMs = Math.max(streamMaxMs, performance.now() - mark);
+    await new Promise((r) => setTimeout(r, 0));
+    mark = performance.now();
+  };
   const streamer = createStreamer(manifest.regions, {
     async load(id) {
       if (roots.has(id)) return; // came in before the title
       const root = (await loader.loadAsync(manifest.regions.find((r) => r.id === id)!.model)).scene;
-      await tick();
+      mark = performance.now();
       dress(root);
       await tick();
       // its shaders, for the target the scene is drawn to (see the warm-up above), a few objects at a time
@@ -1679,25 +1715,25 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
         renderer.setRenderTarget(ao.beautyRenderTarget);
         const done = Promise.all(root.children.slice(i, i + 4).map((o) => renderer.compileAsync(o, camera, scene)));
         renderer.setRenderTarget(was);
-        await done;
         await tick();
+        await done;
+        mark = performance.now();
       }
       const fresh = new Set<THREE.Texture>();
       root.traverse((o) => {
         const m = (o as THREE.Mesh).material;
         (Array.isArray(m) ? m : m ? [m] : []).forEach((mat: THREE.Material) => Object.values(mat).forEach((v) => v instanceof THREE.Texture && !(renderer.properties.get(v) as { __webglTexture?: unknown }).__webglTexture && fresh.add(v)));
       });
-      let slice = performance.now();
       for (const tx of fresh) {
         renderer.initTexture(tx);
-        if (performance.now() - slice > 6) {
-          await tick();
-          slice = performance.now();
-        }
+        if (performance.now() - mark > 6) await tick();
       }
+      await tick();
       await collide(root, 6);
+      mark = performance.now();
       roots.set(id, root);
       world.add(root);
+      streamMaxMs = Math.max(streamMaxMs, performance.now() - mark);
     },
     unload(id) {
       const root = roots.get(id);
@@ -1776,6 +1812,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
     debug: {
       renderer, composer, ao, bloom, grade, sun, scene, camera, rt, lamps, carry, basic: new THREE.MeshBasicMaterial({ color: "#888" }),
       get frameMs() { return scaler.frameMs; },
+      get streamMaxMs() { return streamMaxMs; },
       get scale() { return scale; },
       setScale(k: number) {
         scale = k;

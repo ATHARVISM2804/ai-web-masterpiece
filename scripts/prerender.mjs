@@ -21,7 +21,7 @@ fs.writeFileSync(indexPath, template.replace(marker, `<div id="root">${appHtml}<
 
 // The other routes get the empty shell at their own path, so a direct visit is served and the app
 // mounts fresh. Their markup depends on the clock and the browser, so prerendering it would not hydrate.
-for (const route of ["/classic", "/os"]) {
+for (const route of ["/classic", "/os", "/play"]) {
   const out = path.join(root, "dist", route.slice(1), "index.html");
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, template);

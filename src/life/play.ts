@@ -129,6 +129,8 @@ export function groundY(x: number, z: number) {
 }
 
 export const SEA_LEVEL = -1.53;
+/** A swimmer's `y` is where his feet would be, standing in the water to his chin: the camera follows it like any other. */
+export const SWIM_DEPTH = 1.35;
 
 /** Waves on the open sea, for the jet ski to ride over. */
 export function swell(x: number, z: number, t: number) {
@@ -190,7 +192,7 @@ function walk(s: PlayState, input: PlayInput, dt: number, t: number) {
   } else if (walkable(nx, s.z)) s.x = nx;
   else if (walkable(s.x, nz)) s.z = nz;
   // afloat, he rides the swell; otherwise his feet find the ground
-  const y = s.swimming ? SEA_LEVEL + swell(s.x, s.z, t) * 0.5 : groundY(s.x, s.z);
+  const y = s.swimming ? SEA_LEVEL - SWIM_DEPTH + swell(s.x, s.z, t) * 0.5 : groundY(s.x, s.z);
   s.y += (y - s.y) * Math.min(1, dt * (s.swimming ? 4 : 10));
   s.wheel += Math.abs(s.speed) * dt * (input.run ? 2.6 : 3.4);
   s.lean = 0;

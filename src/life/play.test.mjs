@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { KIND } from "./grid.ts";
-import { SEA_LEVEL, STATIONS, options, rideable, startState, step, swap, walkable } from "./play.ts";
+import { SEA_LEVEL, STATIONS, SWIM_DEPTH, options, rideable, startState, step, swap, walkable } from "./play.ts";
 import { loadMap } from "./testmap.mjs";
 
 const map = loadMap();
@@ -60,7 +60,7 @@ test("walking into the sea becomes swimming", () => {
   assert.ok(s.swimming, "swimming");
   assert.ok(!s.wading);
   assert.ok(s.x > 197, `out past the shelf: ${s.x}`);
-  assert.ok(Math.abs(s.y - SEA_LEVEL) < 0.3, `at the surface: ${s.y}`);
+  assert.ok(Math.abs(s.y - (SEA_LEVEL - SWIM_DEPTH)) < 0.3, `afloat, chin at the surface: ${s.y}`);
 });
 
 test("a swimmer stops at the edge of the map", () => {

@@ -73,7 +73,8 @@ const storage = () => {
   }
 };
 
-export default function Life() {
+/** `play`: the game's own address, /play, which skips the title and drops you straight in. */
+export default function Life({ play = false }: { play?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const osRef = useRef<HTMLDivElement>(null);
@@ -553,8 +554,9 @@ export default function Life() {
           }
           if (c.audio) {
             c.audio.story({});
-            if (r.wading && !c.wasWading && r.mode === "walk") c.audio.splash();
-            c.wasWading = r.wading;
+            const wet = r.wading || r.swimming;
+            if (wet && !c.wasWading && r.mode === "walk") c.audio.splash();
+            c.wasWading = wet;
             c.audio.set({
               surf: Math.min(1, Math.max(0, (r.x - 110) / 70)),
               night: c.hour > 19 ? 1 : 0,
@@ -995,8 +997,8 @@ export default function Life() {
   useEffect(() => {
     if (!ready) return;
     const at = spawnFrom(location.search);
-    if (at) startPlay(at, true);
-  }, [ready, startPlay]);
+    if (at || play) startPlay(at ?? undefined, true);
+  }, [ready, startPlay, play]);
   const titleKey = useRef((_e: KeyboardEvent) => undefined as void);
   titleKey.current = (e: KeyboardEvent) => {
     if (["ArrowDown", "ArrowUp", "s", "w"].includes(e.key)) {
