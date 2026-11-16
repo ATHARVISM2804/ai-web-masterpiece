@@ -182,6 +182,8 @@ export default function Life({ play = false }: { play?: boolean }) {
     tour: null as Tour | null,
     /** Everything remembered between visits. */
     save: null as Save | null,
+    /** Counts every start and every other choice, so a start that was waiting on a region knows it has been overtaken. */
+    startTicket: 0,
     /** The AR viewer is open: the page's own keys, wheel and swipes stand down. */
     ar: false,
   });
@@ -229,16 +231,18 @@ export default function Life({ play = false }: { play?: boolean }) {
     const tween = { from: 0, to: 0, t0: 0, dur: 0, on: false };
     const at = () => scrollY / unit();
     let awaited = -1;
+    // regions that would not come (the signal dropped): the story goes on without them
+    const gone = new Set<string>();
     const goTo = (target: number) => {
       target = Math.max(0, Math.min(N - 1, target));
       // a shot somewhere that hasn't arrived yet (the beach comes in after the title): hold this one until it has
       const w = worldRef.current;
       const there = w?.regionAt(CHAPTERS[target].cam[0], CHAPTERS[target].cam[2]);
-      if (w && there && !w.loaded(there)) {
+      if (w && there && !w.loaded(there) && !gone.has(there)) {
         if (awaited !== target) {
           awaited = target;
           const then = () => awaited === target && ((awaited = -1), goTo(target));
-          void w.want(there).then(then, () => (awaited = -1));
+          void w.want(there).then(then, () => (gone.add(there), then()));
         }
         return;
       }
@@ -653,7 +657,10 @@ export default function Life({ play = false }: { play?: boolean }) {
         if (cur !== shown) {
           shown = cur;
           setActive(cur);
-          if (cur > 0) setChosen(true); // scrolling is a choice too
+          if (cur > 0) {
+            setChosen(true); // scrolling is a choice too
+            c.startTicket++;
+          }
         }
         if (Math.abs(h - shownHour) > 1 / 60) {
           shownHour = h;
@@ -682,6 +689,7 @@ export default function Life({ play = false }: { play?: boolean }) {
       setTimeout(() => !disposed && setReady(true), 350);
       dispose = () => {
         removeEventListener("resize", onResize);
+        worldRef.current = null;
         world.dispose();
       };
     })();
@@ -734,8 +742,11 @@ export default function Life({ play = false }: { play?: boolean }) {
     // somewhere whose region hasn't arrived: start once it has, never in an empty world
     const w = worldRef.current;
     const there = at && w ? w.regionAt(at.x, at.z) : null;
+    const ticket = ++c.startTicket;
     if (w && there && !w.loaded(there)) {
-      void w.want(there).then(() => startPlay(at, silent), () => startPlay(undefined, silent));
+      // ...unless they chose something else meanwhile, or left the page
+      const still = () => c.startTicket === ticket && worldRef.current === w;
+      void w.want(there).then(() => still() && startPlay(at, silent), () => still() && startPlay(undefined, silent));
       return;
     }
     c.play = startState();
@@ -982,6 +993,7 @@ export default function Life({ play = false }: { play?: boolean }) {
     ctl.current.title = !chosen;
   }, [chosen]);
   const watch = () => {
+    ctl.current.startTicket++;
     begin();
     setChosen(true);
   };

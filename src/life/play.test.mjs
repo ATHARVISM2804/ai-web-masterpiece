@@ -130,3 +130,16 @@ test("a position off the map never throws or moves you", () => {
   const far = hold(onFoot(5000, 5000), east, 1);
   assert.equal(far.x, 5000);
 });
+
+test("no going ashore where there is no shore to go to", () => {
+  // off the end of the charted beach, the sea runs on but the sand doesn't
+  const s = Object.assign(startState(), { mode: "jetski", x: 198, z: 230, yaw: -Math.PI / 2, speed: 0 });
+  assert.notEqual(options(s)?.id, "ashore");
+  for (const z of [-199, -120, 0, 3, 150, 199]) {
+    const k = Object.assign(startState(), { mode: "jetski", x: 198, z, yaw: -Math.PI / 2, speed: 0 });
+    const o = options(k);
+    assert.equal(o?.id, "ashore", `z=${z}`);
+    swap(k, o);
+    assert.ok(walkable(k.x, k.z), `landed on the map at z=${z}: ${k.x}`);
+  }
+});

@@ -1,6 +1,7 @@
 // node --test src/life/regions.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { createStreamer, distance, regionAt } from "./regions.ts";
 
 const R = (id, bounds, more = {}) => ({ id, model: `/${id}.glb`, bytes: 1, tris: 1, bounds, grids: [], pre: false, keep: false, ...more });
@@ -137,4 +138,12 @@ test("which region a spot belongs to", () => {
   assert.equal(regionAt(REGIONS, 145, 0), "home", "where two overlap, the first");
   assert.equal(regionAt(REGIONS, 5000, 5000), null);
   assert.equal(regionAt(REGIONS, NaN, 0), null);
+});
+
+test("the real world: the villa is never unloaded", () => {
+  // the story is filmed there and the game starts there; the jet ski can get 700 m away
+  const man = JSON.parse(fs.readFileSync(new URL("../../public/life/regions.json", import.meta.url), "utf8"));
+  const home = man.regions.find((r) => r.id === "home");
+  assert.equal(home.keep, true);
+  assert.equal(home.pre, true);
 });

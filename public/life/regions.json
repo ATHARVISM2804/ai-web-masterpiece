@@ -19,7 +19,7 @@
     "/life/regions/lane.grid"
    ],
    "pre": true,
-   "keep": false,
+   "keep": true,
    "model": "/life/regions/home.glb",
    "bytes": 11563884,
    "tris": 576287

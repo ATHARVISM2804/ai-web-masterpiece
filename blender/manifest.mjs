@@ -8,8 +8,9 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(dir, "../public/life/regions");
 // the same boxes as blender/rules.py: x0, x1, z0, z1
 const REGIONS = [
-  // the villa and the lane round it: one model for now (see MODEL in rules.py), a grid each
-  { id: "home", bounds: [-110, 152, -110, 130], grids: ["villa", "lane"], pre: true, keep: false },
+  // the villa and the lane round it: one model for now (see MODEL in rules.py), a grid each.
+  // Kept for good: the story is filmed there and the game starts there, however far the jet ski goes
+  { id: "home", bounds: [-110, 152, -110, 130], grids: ["villa", "lane"], pre: true, keep: true },
   { id: "beach", bounds: [138, 400, -300, 300], grids: ["beach"], pre: false, keep: false },
   { id: "horizon", grids: [], pre: true, keep: true },
 ];

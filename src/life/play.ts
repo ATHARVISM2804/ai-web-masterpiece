@@ -247,6 +247,12 @@ function turn(s: PlayState, input: PlayInput, dt: number, max: number, rate: num
   s.lean += (-s.steer * Math.min(1, Math.abs(s.speed) / max) * 0.42 - s.lean) * Math.min(1, dt * 5);
 }
 
+/** Wading in from the ski: the first dry sand to the west and a step up it, or null where there is no shore. */
+function landing(x0: number, z: number) {
+  for (let x = x0; x > x0 - 40; x -= 0.5) if (walkable(x, z) && !afloat(x, z)) return walkable(x - 1, z) && !afloat(x - 1, z) ? x - 1 : x;
+  return null;
+}
+
 /** What you can do from where you are: hop on, hop off, or a station. */
 export function options(s: PlayState): Station | null {
   if (s.action) return null;
@@ -258,7 +264,7 @@ export function options(s: PlayState): Station | null {
   }
   if (s.mode === "scooter" && Math.abs(s.speed) < 1.5)
     return { id: "off", label: "Scooter", verb: "Hop off", x: s.x, z: s.z, reach: 1, on: ["scooter"] };
-  if (s.mode === "jetski" && s.x < 200 && Math.abs(s.speed) < 3)
+  if (s.mode === "jetski" && s.x < 200 && Math.abs(s.speed) < 3 && landing(s.x, s.z) !== null)
     return { id: "ashore", label: "Beach", verb: "Go ashore", x: s.x, z: s.z, reach: 1, on: ["jetski"] };
   let best: Station | null = null;
   let d = Infinity;
@@ -283,9 +289,7 @@ export function swap(s: PlayState, st: Station) {
     s.z -= Math.sin(s.yaw) * 0.9;
     s.speed = 0;
   } else if (st.id === "ashore") {
-    // wade in: the first dry sand west of the ski, and a step up it
-    let x = s.x;
-    while (x > s.x - 40 && (afloat(x, s.z) || !walkable(x, s.z))) x -= 0.5;
-    Object.assign(s, { mode: "walk", x: walkable(x - 1, s.z) ? x - 1 : x, speed: 0, yaw: -Math.PI / 2 });
+    const x = landing(s.x, s.z);
+    if (x !== null) Object.assign(s, { mode: "walk", x, speed: 0, yaw: -Math.PI / 2 });
   }
 }
