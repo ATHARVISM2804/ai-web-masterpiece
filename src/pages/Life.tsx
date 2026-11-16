@@ -227,8 +227,21 @@ export default function Life() {
     const unit = () => innerHeight * STEP;
     const tween = { from: 0, to: 0, t0: 0, dur: 0, on: false };
     const at = () => scrollY / unit();
+    let awaited = -1;
     const goTo = (target: number) => {
       target = Math.max(0, Math.min(N - 1, target));
+      // a shot somewhere that hasn't arrived yet (the beach comes in after the title): hold this one until it has
+      const w = worldRef.current;
+      const there = w?.regionAt(CHAPTERS[target].cam[0], CHAPTERS[target].cam[2]);
+      if (w && there && !w.loaded(there)) {
+        if (awaited !== target) {
+          awaited = target;
+          const then = () => awaited === target && ((awaited = -1), goTo(target));
+          void w.want(there).then(then, () => (awaited = -1));
+        }
+        return;
+      }
+      awaited = -1;
       const now = at();
       const cur = Math.round(now - HOLD + 0.5 - 0.5);
       if (target === cur && Math.abs(now - (target + HOLD)) < 0.01) return;
@@ -352,6 +365,11 @@ export default function Life() {
       const world = await createWorld(canvasRef.current, (k) => setLoaded(Math.round(k * 100)));
       if (disposed) return world.dispose();
       worldRef.current = world;
+      // the story's far shots (the beach run) come in once the page is idle; nothing waits on them unless you scroll there first
+      const far = [...new Set(CHAPTERS.map((ch) => world.regionAt(ch.cam[0], ch.cam[2])))].filter((id): id is string => !!id && !world.loaded(id));
+      const fetchFar = () => far.forEach((id) => void world.want(id).catch(() => undefined));
+      if ("requestIdleCallback" in window) requestIdleCallback(fetchFar, { timeout: 4000 });
+      else setTimeout(fetchFar, 1500);
       c.medals ??= createMedals((c.save ??= createSave(storage())));
       world.setMedals(c.medals.found());
       setMedalCount(c.medals.count());
@@ -403,6 +421,7 @@ export default function Life() {
               ? { throttle: 0, steer: 0, run, moveX: fx0 * ay - fz0 * ax, moveZ: fz0 * ay + fx0 * ax }
               : { throttle: ay, steer: -ax, run };
           step(r, input, dt, now / 1000);
+          world.near(r.x, r.z);
           if (r.action && r.actionT <= 0) {
             const st = STATIONS.find((x) => x.act === r.action);
             r.action = null;
@@ -710,6 +729,13 @@ export default function Life() {
   });
   const startPlay = useCallback((at?: Spawn, silent = false) => {
     const c = ctl.current;
+    // somewhere whose region hasn't arrived: start once it has, never in an empty world
+    const w = worldRef.current;
+    const there = at && w ? w.regionAt(at.x, at.z) : null;
+    if (w && there && !w.loaded(there)) {
+      void w.want(there).then(() => startPlay(at, silent), () => startPlay(undefined, silent));
+      return;
+    }
     c.play = startState();
     if (at) Object.assign(c.play, at);
     applySky.current("bali");

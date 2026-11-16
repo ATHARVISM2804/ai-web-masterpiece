@@ -12,7 +12,7 @@ import { work } from "@/content/site";
 import { M, rbox, ball, at, group, paint, screen, rest, sit, type Person } from "./kit";
 import { castFrom, rig, type Body, type CastId } from "./cast";
 import { SEA_LEVEL, groundY, swell, setMap, type PlayState } from "./play";
-import { fetchRegions } from "./regions";
+import { createStreamer, fetchRegions, regionAt } from "./regions";
 import { createSky } from "./sky";
 import { TRIAL_GATES, TRIAL_START } from "./trial";
 import { MEDALS } from "./medals";
@@ -226,18 +226,23 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
   sun.target.position.set(0, 2, 0);
   const sunDir = new THREE.Vector3(-22, 20, 16);
 
+  // the world comes in regions (regions.ts): the ones marked `pre` before the title, the rest as you travel
+  const { manifest, map } = await fetchRegions();
+  setMap(map);
+  const pre = manifest.regions.filter((r) => r.pre);
   // loading: the files by size up to 85%, then warming up the shaders
-  const share = { villa: 11.8, men: 3.0, sky: 0.46, lamp: 0.46 };
-  const got = { villa: 0, men: 0, sky: 0, lamp: 0 };
+  const share: Record<string, number> = { men: 3.0, sky: 0.46, lamp: 0.46 };
+  pre.forEach((r) => (share[r.id] = r.bytes / 1e6));
+  const got: Record<string, number> = {};
   const total = Object.values(share).reduce((a, b) => a + b, 0);
   let shown = 0;
   const report = (k: number) => {
     shown = Math.max(shown, k); // never backwards
     onProgress(shown);
   };
-  const part = (key: keyof typeof share) => (e: ProgressEvent | number) => {
-    got[key] = typeof e === "number" ? e : e.total ? e.loaded / e.total : got[key];
-    report((Object.keys(share) as (keyof typeof share)[]).reduce((a, k) => a + share[k] * got[k], 0) / total * 0.85);
+  const part = (key: string) => (e: ProgressEvent | number) => {
+    got[key] = typeof e === "number" ? e : e.total ? e.loaded / e.total : (got[key] ?? 0);
+    report(Object.keys(share).reduce((a, k) => a + share[k] * (got[k] ?? 0), 0) / total * 0.85);
   };
 
   const world = new THREE.Group();
@@ -258,21 +263,20 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
     part(key)(1);
     return t;
   };
-  const [regions, gltf, men, skyMap, lampMap] = await Promise.all([
-    fetchRegions(),
-    loader.loadAsync("/life/villa.glb", part("villa")).then((g) => (part("villa")(1), g)),
+  const [preModels, men, skyMap, lampMap] = await Promise.all([
+    Promise.all(pre.map((r) => loader.loadAsync(r.model, part(r.id)).then((g) => (part(r.id)(1), g.scene)))),
     loader.loadAsync("/life/men.glb", part("men")).then((g) => (part("men")(1), g)),
     lightmap("/life/villa_sky.webp", "sky"),
     lightmap("/life/villa_lamp.webp", "lamp"),
   ]);
-  setMap(regions.map);
   const cast = castFrom(men.scene);
   Object.values(cast).forEach((b) => {
     b.root.visible = false;
     world.add(b.root);
   });
-  const villa = gltf.scene;
-  world.add(villa);
+  /** Each loaded region's model, by region id. */
+  const roots = new Map<string, THREE.Object3D>();
+  pre.forEach((r, i) => roots.set(r.id, preModels[i]));
   const cityWin: THREE.MeshStandardMaterial[] = [];
   const waters: THREE.MeshStandardMaterial[] = [];
   const fires: THREE.MeshStandardMaterial[] = [];
@@ -282,9 +286,21 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
   const dayLight = { value: 1 };
   // one lit copy per material, so meshes that shared a material still share one
   const litCopy = new Map<THREE.Material, THREE.MeshStandardMaterial>();
-  villa.traverse((o) => {
+  // one material per name across every region: a region that arrives later reuses the ones already
+  // dressed and compiled, and the textures it shares with its neighbours are uploaded once
+  const byName = new Map<string, THREE.Material>();
+  const dressed = new Set<THREE.Material>();
+  const shared = (mat: THREE.Material) => {
+    if (!mat.name) return mat;
+    const had = byName.get(mat.name);
+    if (!had) byName.set(mat.name, mat);
+    return had ?? mat;
+  };
+  /** A region's model, made ready for this world: its materials shared, patched and lit. */
+  const dress = (root: THREE.Object3D) => root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
+    m.material = Array.isArray(m.material) ? m.material.map(shared) : shared(m.material);
     // rooms carry baked light on a second UV set; their material copies get the maps
     if (m.geometry.attributes.uv1) {
       const src = m.material as THREE.MeshStandardMaterial;
@@ -310,10 +326,11 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
     m.receiveShadow = r < 400;
     mats.forEach((mat) => {
       const n = mat.name;
-      if (n.startsWith("glass") || n.endsWith("_glass") || mat.transparent) {
-        mat.depthWrite = false;
-        m.castShadow = false;
-      }
+      // what the mesh itself needs, every time; what the material needs, once
+      if (n.startsWith("glass") || n.endsWith("_glass") || mat.transparent || n.startsWith("rattan")) m.castShadow = n === "rattan_lattice";
+      if (dressed.has(mat)) return;
+      dressed.add(mat);
+      if (n.startsWith("glass") || n.endsWith("_glass") || mat.transparent) mat.depthWrite = false;
       if (n.startsWith("city_win")) cityWin.push(mat);
       if (n === "glow_fire") fires.push(mat);
       if (n.startsWith("glow_") || n === "modern_ceiling_globe" || n === "modern_ceiling_lamp_01_glass" || n === "street_lamp_01_glass") {
@@ -334,7 +351,6 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
       if (n.startsWith("rattan")) {
         // woven shades: cut out, not blended, and they glow from inside at night
         Object.assign(mat, { transparent: false, alphaTest: 0.28, side: THREE.DoubleSide, depthWrite: true });
-        m.castShadow = n === "rattan_lattice";
         if (mat.map) {
           mat.emissive.set("#ffb468");
           mat.emissiveMap = mat.map;
@@ -358,6 +374,10 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
       if (n === "palm_trunk") patchWind(mat, "palmtrunk", 0);
       if (n === "frangi_bark") patchWind(mat, "frangibark", 0);
     });
+  });
+  roots.forEach((root) => {
+    dress(root);
+    world.add(root);
   });
   // leaves, water and the like: the game camera passes through them
   const SOFT = /glass|water|sea|rattan|palm|banana|frangi|vine|leaf|grass|rice|foam|glow|lantern|fire|flower|pendant|bulb/;
@@ -1028,18 +1048,24 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
     if (!bb.setFromObject(m).intersectsBox(near)) return;
     solids.push(m);
   };
-  world.updateMatrixWorld(true);
-  villa.traverse(solidMesh);
-  // the trees take a while: built a few at a time, so the loader keeps moving
-  let slice = performance.now();
-  for (const m of solids) {
-    m.geometry.boundsTree = new MeshBVH(m.geometry);
-    m.raycast = acceleratedRaycast;
-    if (performance.now() - slice > 12) {
-      await new Promise((r) => setTimeout(r, 0));
-      slice = performance.now();
+  /** A region's solid meshes join the camera's collision; their trees are built a few at a time. */
+  const collide = async (root: THREE.Object3D, ms: number) => {
+    const from = solids.length;
+    root.updateMatrixWorld(true);
+    root.traverse(solidMesh);
+    let slice = performance.now();
+    for (const m of solids.slice(from)) {
+      m.geometry.boundsTree = new MeshBVH(m.geometry);
+      m.raycast = acceleratedRaycast;
+      if (performance.now() - slice > ms) {
+        await new Promise((r) => setTimeout(r, 0));
+        slice = performance.now();
+      }
     }
-  }
+  };
+  world.updateMatrixWorld(true);
+  // the trees take a while: built a few at a time, so the loader keeps moving
+  for (const root of roots.values()) await collide(root, 12);
   const ray = new THREE.Raycaster();
   ray.firstHitOnly = true;
   const rayDir = new THREE.Vector3();
@@ -1437,7 +1463,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
   function town(s: PlayState, t: number) {
     showArches();
     showMedals(t);
-    if (s.mode !== "scooter") placeScooter(scooter, s.scooter.x, groundOf(s.scooter.x, s.scooter.z), s.scooter.z, s.scooter.yaw, 0.1, 0.3);
+    if (s.mode !== "scooter") placeScooter(scooter, s.scooter.x, groundY(s.scooter.x, s.scooter.z), s.scooter.z, s.scooter.yaw, 0.1, 0.3);
     else placeScooter(scooter, s.x, s.y, s.z, s.yaw, s.lean, s.steer);
     const lit = s.mode === "scooter" && nightNow > 0.3;
     beam.intensity.value = THREE.MathUtils.smoothstep(nightNow, 0.3, 0.7);
@@ -1499,7 +1525,6 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
     rider.root.translateZ(-0.14);
     astride(rider, 0.66, 0, 0.05);
   }
-  const groundOf = (x: number, z: number) => (x > 140 ? -0.65 - Math.max(0, x - 150) * 0.024 : z > 14.2 ? -0.32 : -0.3);
 
   // after the scene is posed, each visible rig drives its body, and gets a shadow at its feet
   const feet = contactShadows(16);
@@ -1596,7 +1621,8 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
   camera.position.set(-14, 9, 22);
   camera.lookAt(2, 1, 0);
   // in pieces, so the bar keeps moving: Metal compiles slowly and there are many programs
-  const pieces = [...scene.children.filter((o) => o !== world), ...world.children.filter((o) => o !== villa), ...villa.children];
+  const models = new Set(roots.values());
+  const pieces = [...scene.children.filter((o) => o !== world), ...world.children.filter((o) => !models.has(o)), ...[...models].flatMap((r) => r.children)];
   // compiled for where the scene is really drawn, N8AO's linear target, not the screen: a program's
   // variant depends on its target, so compiling for the screen meant compiling everything again on frame one
   renderer.setRenderTarget(ao.beautyRenderTarget);
@@ -1637,6 +1663,57 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
   hidden.forEach((o) => (o.visible = false));
   lastHour = -1; // the first real frame lights the scene for its own hour
   report(1);
+
+  /* ---------- regions that arrive while you play: a little each frame, never a freeze ---------- */
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const streamer = createStreamer(manifest.regions, {
+    async load(id) {
+      if (roots.has(id)) return; // came in before the title
+      const root = (await loader.loadAsync(manifest.regions.find((r) => r.id === id)!.model)).scene;
+      await tick();
+      dress(root);
+      await tick();
+      // its shaders, for the target the scene is drawn to (see the warm-up above), a few objects at a time
+      for (let i = 0; i < root.children.length; i += 4) {
+        const was = renderer.getRenderTarget();
+        renderer.setRenderTarget(ao.beautyRenderTarget);
+        const done = Promise.all(root.children.slice(i, i + 4).map((o) => renderer.compileAsync(o, camera, scene)));
+        renderer.setRenderTarget(was);
+        await done;
+        await tick();
+      }
+      const fresh = new Set<THREE.Texture>();
+      root.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        (Array.isArray(m) ? m : m ? [m] : []).forEach((mat: THREE.Material) => Object.values(mat).forEach((v) => v instanceof THREE.Texture && !(renderer.properties.get(v) as { __webglTexture?: unknown }).__webglTexture && fresh.add(v)));
+      });
+      let slice = performance.now();
+      for (const tx of fresh) {
+        renderer.initTexture(tx);
+        if (performance.now() - slice > 6) {
+          await tick();
+          slice = performance.now();
+        }
+      }
+      await collide(root, 6);
+      roots.set(id, root);
+      world.add(root);
+    },
+    unload(id) {
+      const root = roots.get(id);
+      if (!root) return;
+      roots.delete(id);
+      world.remove(root);
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const at = solids.indexOf(m);
+        if (at >= 0) solids.splice(at, 1);
+        m.geometry.dispose(); // the materials and their textures belong to every region
+      });
+    },
+  });
+  await Promise.all(pre.map((r) => streamer.want(r.id)));
 
   return {
     /** "Live it": the game state to show, or null for the story. */
@@ -1686,6 +1763,13 @@ export async function createWorld(canvas: HTMLCanvasElement, onProgress: (k: num
       const hit = ray.intersectObjects(solids, false)[0];
       return hit ? Math.max(0.06, (hit.distance - 0.3) / len) : 1;
     },
+    /** Where the player is: regions near come in, regions far go. */
+    near: streamer.near,
+    /** Ask for a region by id; resolves when it is in the world. */
+    want: streamer.want,
+    loaded: streamer.loaded,
+    /** The region a spot belongs to, or null for nowhere. */
+    regionAt: (x: number, z: number) => regionAt(manifest.regions, x, z),
     render,
     resize,
     /** Dev only: what the last frame cost, and the passes, for profiling. */
