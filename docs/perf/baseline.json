@@ -1,54 +1,68 @@
 {
   "laptop": {
     "fps": {
-      "studio": 71.3,
-      "gym": 71,
-      "pool": 56.3,
-      "lane": 73.7,
-      "beach": 60.7
+      "studio": 87,
+      "gym": 97,
+      "pool": 83,
+      "lane": 109.7,
+      "beach": 84
     },
     "calls": {
-      "studio": 372,
-      "gym": 362,
-      "pool": 405,
-      "lane": 345,
-      "beach": 271
+      "studio": 417,
+      "gym": 406,
+      "pool": 443,
+      "lane": 376,
+      "beach": 303
     },
     "tris": {
-      "studio": 3895980,
-      "gym": 3846448,
-      "pool": 3939397,
-      "lane": 3776512,
-      "beach": 4510915
+      "studio": 3885664,
+      "gym": 3834060,
+      "pool": 3924381,
+      "lane": 3722686,
+      "beach": 4311431
     },
-    "loadLongTaskMs": 204,
-    "preTitleBytes": 16839653,
-    "streamLongTaskMs": null
+    "loadLongTaskMs": 173,
+    "preTitleBytes": 16735822,
+    "streamLongTaskMs": 3
   },
   "phone": {
     "fps": {
-      "studio": 107.7,
-      "gym": 116.3,
-      "pool": 105.7,
-      "lane": 91.7,
-      "beach": 116
+      "studio": 109.7,
+      "gym": 112.3,
+      "pool": 100.7,
+      "lane": 81.7,
+      "beach": 110
     },
     "calls": {
-      "studio": 354,
-      "gym": 332,
-      "pool": 370,
-      "lane": 351,
-      "beach": 256
+      "studio": 392,
+      "gym": 376,
+      "pool": 408,
+      "lane": 378,
+      "beach": 290
     },
     "tris": {
-      "studio": 2415067,
-      "gym": 2342209,
-      "pool": 2444945,
-      "lane": 2314831,
-      "beach": 2785678
+      "studio": 2389683,
+      "gym": 2329821,
+      "pool": 2429929,
+      "lane": 2258609,
+      "beach": 2601314
     },
-    "loadLongTaskMs": 220,
-    "preTitleBytes": 16839653,
-    "streamLongTaskMs": null
+    "loadLongTaskMs": 215,
+    "preTitleBytes": 16735822,
+    "streamLongTaskMs": 7
+  },
+  "regions": {
+    "home": {
+      "bytes": 11563884,
+      "tris": 576287
+    },
+    "beach": {
+      "bytes": 1197808,
+      "tris": 74398
+    },
+    "horizon": {
+      "bytes": 170960,
+      "tris": 150616
+    }
   }
 }
